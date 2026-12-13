@@ -47,145 +47,148 @@ button{touch-action:manipulation}
 </style>
 <header class="mast">
   <h1>The Traitors</h1>
-  <p>Secret roles and missions for the party</p>
+  <p>Scan, join, and get your secret role</p>
 </header>
 
-<!-- SETUP -->
 <style>
+.codein{display:flex;gap:8px}
+.codein input{flex:1;min-width:0;padding:12px;border-radius:4px;border:1px solid var(--edge);background:var(--peat);font-size:18px}
+.codein button{width:auto}
+.err{color:var(--blood);font-size:17px}
+.err a,.muted a{color:inherit}
 .step{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .step .lbl{display:flex;flex-direction:column}
 .stepper{display:flex;align-items:center;gap:10px}
 .stepper button{width:46px;height:46px;border-radius:50%;border:1px solid var(--edge);background:var(--peat);font-size:24px;line-height:1;cursor:pointer;color:var(--gold)}
 .stepper output{font-family:var(--display);font-size:26px;min-width:38px;text-align:center;font-variant-numeric:tabular-nums}
-.codein{display:flex;gap:8px}
-.codein input{flex:1;min-width:0;padding:12px;border-radius:4px;border:1px solid var(--edge);background:var(--peat);font-size:18px}
-.codein button{width:auto}
-.err{color:var(--blood);font-size:17px}
-</style>
-<section class="panel" id="setup">
-  <h2>Deal a new game</h2>
-  <div class="step">
-    <div class="lbl"><span>Players</span><span class="muted">Everyone who gets a role</span></div>
-    <div class="stepper"><button type="button" id="pMinus" aria-label="Fewer players">−</button><output id="pOut">33</output><button type="button" id="pPlus" aria-label="More players">+</button></div>
-  </div>
-  <div class="step">
-    <div class="lbl"><span>Traitors</span><span class="muted" id="tHint">7 is right for 33</span></div>
-    <div class="stepper"><button type="button" id="tMinus" aria-label="Fewer traitors">−</button><output id="tOut">7</output><button type="button" id="tPlus" aria-label="More traitors">+</button></div>
-  </div>
-  <button type="button" class="btn" id="create">Deal the roles</button>
-  <p class="muted">This phone becomes the host phone: it shows the QR code and runs the three missions. You can play too or host only.</p>
-</section>
-<section class="panel" id="joinBox">
-  <h2>Joining a game?</h2>
-  <p class="muted">Scan the host phone's QR code, or type the game code shown under it.</p>
-  <form class="codein" id="joinForm">
-    <input id="codeInput" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="g33t7-k3x9q" aria-label="Game code">
-    <button class="btn" type="submit">Join</button>
-  </form>
-  <p class="err" id="joinErr" hidden>That code doesn't look right. It should look like g33t7-k3x9q.</p>
-</section>
-
-<!-- GAME -->
-<style>
-#game{display:flex;flex-direction:column;gap:20px}
+#game,#lobby,#role,#host{display:flex;flex-direction:column;gap:20px}
+.conn{text-align:center;color:var(--blood);font-size:17px}
 .tabs{display:flex;border:1px solid var(--edge);border-radius:6px;overflow:hidden}
 .tabs button{flex:1;padding:12px 8px;background:var(--peat);border:0;font-family:var(--display);font-size:14px;letter-spacing:.08em;color:var(--ash);cursor:pointer}
 .tabs button[aria-selected="true"]{background:var(--gold);color:#1a1209}
-#role,#host{display:flex;flex-direction:column;gap:20px}
-.meta{text-align:center;color:var(--ash)}
-.meta b{color:var(--parchment);font-weight:600}
 .qrwrap{align-self:center;background:#fff;padding:10px;border-radius:6px;line-height:0}
 .qrwrap canvas{width:230px;height:230px;max-width:100%;image-rendering:pixelated}
 .code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:22px;text-align:center;letter-spacing:.08em;color:var(--gold);overflow-wrap:anywhere}
-.seats{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:8px}
-.seats button{min-height:62px;border-radius:4px;border:1px solid var(--edge);background:var(--peat);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px;gap:2px}
-.seats button b{font-family:var(--display);font-size:22px;font-variant-numeric:tabular-nums;line-height:1}
-.seats button small{font-size:12px;color:var(--ash);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.seats button:disabled{opacity:.35;cursor:default}
+.count{font-family:var(--display);font-size:44px;line-height:1;text-align:center;font-variant-numeric:tabular-nums}
+.plist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.plist li{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--edge);padding:7px 0}
+.plist li:last-child{border:0}
+.plist .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill{font-size:13px;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--blood);border-radius:99px;padding:2px 9px;color:var(--blood);white-space:nowrap}
+.mini{background:none;border:0;color:var(--ash);text-decoration:underline;font-size:15px;cursor:pointer;padding:4px}
 .hold{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;min-height:230px;border-radius:6px;border:1px dashed var(--gold);background:var(--peat);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:18px;cursor:pointer;width:100%}
 .hold .role{font-family:var(--display);font-weight:700;font-size:40px;letter-spacing:.1em}
 .hold.traitor{border-style:solid;border-color:var(--blood);background:#2a0f0c}
 .hold.traitor .role{color:var(--blood)}
 .hold.faithful{border-style:solid;background:#241c0c}
 .hold.faithful .role{color:var(--gold)}
+.stage{display:flex;flex-direction:column;gap:14px}
+.kicker{font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--ash)}
+.say{border-left:2px solid var(--gold);padding-left:14px;display:flex;flex-direction:column;gap:10px;font-size:20px}
+.say::before{content:"Read aloud";font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
+.note{background:var(--peat);border:1px solid var(--edge);border-radius:4px;padding:12px;font-size:17px;color:var(--ash)}
+.tool{display:flex;flex-direction:column;gap:14px}
+.timer{display:flex;flex-direction:column;align-items:center;gap:10px;background:var(--peat);border:1px solid var(--edge);border-radius:4px;padding:18px 12px}
+.timer .row{width:100%}
+.mt{font-size:22px!important}
+.clue{width:100%;padding:12px;border-radius:4px;border:1px solid var(--edge);background:var(--peat)}
+.timer output{font-family:var(--display);font-size:72px;line-height:1;font-variant-numeric:tabular-nums}
+.timer .lab{font-size:13px;color:var(--ash);letter-spacing:.08em;text-transform:uppercase;display:block}
+.timer.done output{color:var(--blood)}
+.tally{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.tally li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--edge);padding-bottom:6px;font-variant-numeric:tabular-nums}
 </style>
+
+<!-- HOME -->
+<section class="panel" id="setup">
+  <h2>Host a game</h2>
+  <p class="muted">This phone becomes the host phone. It shows the QR code, sees who has joined, deals the roles at random and runs the three missions.</p>
+  <button type="button" class="btn" id="create">Host a new game</button>
+  <p class="err" id="createErr" hidden>Couldn't reach the game server. Check this phone's internet and try again, or use the <a href="classic.html">pick-a-number version</a>, which needs no server.</p>
+</section>
+<section class="panel" id="joinBox">
+  <h2>Joining a game?</h2>
+  <p class="muted">Scan the host phone's QR code, or type the game code shown under it.</p>
+  <form class="codein" id="joinForm">
+    <input id="codeInput" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="ak3x9q" aria-label="Game code">
+    <button class="btn" type="submit">Join</button>
+  </form>
+  <p class="err" id="joinErr" hidden>That code doesn't look right. It is six letters and numbers, like ak3x9q.</p>
+</section>
+
+<!-- GAME -->
 <div id="game" hidden>
+  <p class="conn" id="conn" hidden></p>
   <div class="tabs" id="tabs" role="tablist" hidden>
+    <button type="button" role="tab" id="tabGame" aria-selected="true">Players</button>
     <button type="button" role="tab" id="tabHost" aria-selected="false">Missions</button>
-    <button type="button" role="tab" id="tabRole" aria-selected="true">My role</button>
+    <button type="button" role="tab" id="tabRole" aria-selected="false">My role</button>
   </div>
 
-  <div id="role">
-    <p class="meta"><b id="mPlayers">22</b> players · <b id="mTraitors">5</b> Traitors among them</p>
-    <button type="button" class="btn ghost" id="takeOver">I'm the host</button>
-    <section class="panel" id="hostBox" hidden>
-      <h2>You are the host</h2>
-      <p id="hostMsg"></p>
-      <button type="button" class="btn ghost" id="playToggle"></button>
-      <button type="button" class="link" id="notHost">I'm not the host</button>
+  <!-- host: QR, who's in, deal -->
+  <div id="lobby" hidden>
+    <section class="panel">
+      <h2>Everyone scans this</h2>
+      <div id="qrSlot" style="display:flex;flex-direction:column;gap:12px"></div>
+      <button type="button" class="btn ghost" id="copy">Copy link</button>
     </section>
-    <section class="panel" id="youBox">
-      <div id="pick">
-        <h2>Your number</h2>
-        <p class="muted" style="margin:8px 0 14px">Count off around the room, 1 to <span id="pickN">22</span>. Tap the number you called. No two people may share one.</p>
-        <div class="seats" id="seats"></div>
+    <section class="panel">
+      <h2>Who's in</h2>
+      <p class="count" id="lCount">0</p>
+      <p class="muted center" id="lEmpty">Nobody yet. Names appear here as people scan and join. If you're playing too, add yourself on the My role tab.</p>
+      <ul class="plist" id="lList"></ul>
+    </section>
+    <section class="panel">
+      <h2>Deal the roles</h2>
+      <div class="step">
+        <div class="lbl"><span>Traitors</span><span class="muted" id="tHint"></span></div>
+        <div class="stepper"><button type="button" id="tMinus" aria-label="Fewer traitors">−</button><output id="tOut">1</output><button type="button" id="tPlus" aria-label="More traitors">+</button></div>
       </div>
-      <div id="confirm" hidden>
-        <h2>You are No. <span id="cSeat"></span>?</h2>
-        <p class="muted" style="margin:8px 0 14px">This phone will be locked to that number for this game.</p>
-        <div class="row"><button type="button" class="btn ghost" id="cBack">Back</button><button type="button" class="btn" id="cYes">Yes, that's me</button></div>
+      <p class="note" id="dealt" hidden></p>
+      <div id="lateBox" class="stage" hidden>
+        <p class="err" id="lateMsg"></p>
+        <button type="button" class="btn ghost" id="letIn">Let them in as Faithful</button>
       </div>
-      <div id="reveal" hidden>
-        <h2>Player No. <span id="rSeat"></span></h2>
-        <p class="muted" style="margin:8px 0 14px">Shield your screen. Press and hold to read your secret identity; let go to hide it.</p>
+      <button type="button" class="btn" id="deal">Deal the roles</button>
+      <p class="muted" id="dealHint">Wait until everyone is in the list, then deal. Each phone gets its role at once.</p>
+    </section>
+    <button type="button" class="link" id="endGame">End this game</button>
+  </div>
+
+  <!-- every phone: my role -->
+  <div id="role">
+    <section class="panel">
+      <form id="join" class="stage">
+        <h2>Join the game</h2>
+        <p class="err" id="removedMsg" hidden>The host removed you from the game. Join again if that was a mistake.</p>
+        <p class="muted" id="joinMsg">Type your name so the host can see you're in.</p>
+        <div class="codein">
+          <input id="nameInput" maxlength="24" autocomplete="given-name" autocapitalize="words" spellcheck="false" placeholder="Your name" aria-label="Your name">
+          <button class="btn" type="submit">I'm in</button>
+        </div>
+      </form>
+      <div id="wait" class="stage" hidden>
+        <h2>You're in, <span id="wName"></span></h2>
+        <p id="wMsg">Waiting for the host to deal the roles. Keep this page open.</p>
+        <p class="muted" id="wCount"></p>
+        <button type="button" class="link" id="rename">Change my name</button>
+      </div>
+      <div id="late" class="stage" hidden>
+        <h2>Roles are already dealt</h2>
+        <p>You joined after the deal, <span id="lName"></span>. Tell the host: they can let you in from their phone.</p>
+      </div>
+      <div id="reveal" class="stage" hidden>
+        <h2 id="rName"></h2>
+        <p class="muted" id="rMsg">Shield your screen. Press and hold to read your secret identity; let go to hide it.</p>
         <button type="button" class="hold" id="hold" aria-live="polite">
           <span class="role" id="holdRole">Hold to reveal</span>
           <span id="holdNote" class="muted">Keep your finger down</span>
         </button>
-        <button type="button" class="link" id="wrong">Picked the wrong number?</button>
       </div>
     </section>
-    <section class="panel" id="qrBox">
-      <h2>Everyone scans this</h2>
-      <div id="qrSlot" style="display:flex;flex-direction:column;gap:12px"></div>
-      <div class="row"><button type="button" class="btn ghost" id="copy">Copy link</button><button type="button" class="btn ghost" id="newGame">New game</button></div>
-    </section>
+    <button type="button" class="link" id="leave">Leave this game</button>
   </div>
 
-  <style>
-  .status{display:flex;justify-content:space-around;text-align:center;gap:8px}
-  .status div{display:flex;flex-direction:column}
-  .status b{font-family:var(--display);font-size:26px;font-variant-numeric:tabular-nums}
-  .status span{font-size:14px;color:var(--ash);letter-spacing:.04em}
-  .kicker{font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--ash)}
-  .scene h2{font-size:22px}
-  .say{border-left:2px solid var(--gold);padding-left:14px;display:flex;flex-direction:column;gap:10px;font-size:20px}
-  .say::before{content:"Read aloud";font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
-  .note{background:var(--peat);border:1px solid var(--edge);border-radius:4px;padding:12px;font-size:17px;color:var(--ash)}
-  .tool{display:flex;flex-direction:column;gap:14px}
-  .timer{display:flex;flex-direction:column;align-items:center;gap:10px;background:var(--peat);border:1px solid var(--edge);border-radius:4px;padding:18px 12px}
-  .timer .row{width:100%}
-  .mt{font-size:22px!important}
-  .clue{width:100%;padding:12px;border-radius:4px;border:1px solid var(--edge);background:var(--peat)}
-  .timer output{font-family:var(--display);font-size:72px;line-height:1;font-variant-numeric:tabular-nums}
-  .timer .lab{font-size:13px;color:var(--ash);letter-spacing:.08em;text-transform:uppercase;display:block}
-  .timer.done output{color:var(--blood)}
-  .tally{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
-  .tally li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--edge);padding-bottom:6px;font-variant-numeric:tabular-nums}
-  .roster summary{font-family:var(--display);font-weight:700;letter-spacing:.06em;font-size:17px;color:var(--gold);cursor:pointer}
-  .roster ul{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
-  .roster li{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:8px}
-  .roster li b{font-family:var(--display);font-variant-numeric:tabular-nums}
-  .roster input{min-width:0;width:100%;padding:8px 10px;border-radius:4px;border:1px solid var(--edge);background:var(--peat);font-size:17px}
-  .pill{font-size:13px;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--edge);border-radius:99px;padding:3px 10px;color:var(--ash);white-space:nowrap}
-  .pill.t{border-color:var(--blood);color:var(--blood)} .pill.f{border-color:var(--gold);color:var(--gold)} .pill.s{border-color:var(--parchment);color:var(--parchment)}
-  .roster li.gone input{opacity:.5;text-decoration:line-through}
-  .mini{background:none;border:0;color:var(--ash);text-decoration:underline;font-size:14px;cursor:pointer;padding:4px}
-  .prizes{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-  .prizes td{padding:6px 0;border-bottom:1px solid var(--edge)}
-  .prizes td:last-child{text-align:right}
-  .prizes tr:last-child td{border:0;font-weight:600;color:var(--gold)}
-  </style>
   <div id="host" hidden></div>
 </div>
 
@@ -2492,100 +2495,186 @@ var qrcode = function() {
 }));
 
 </script>
+<script src="mqtt.min.js"></script>
 <script>
 (function(){
-  var BASE_URL = ""; // the QR code points here
+  /* Phones talk through a public MQTT relay. The first letter of the game code says which one. */
+  var BROKERS = {a:"wss://broker.emqx.io:8084/mqtt", b:"wss://broker.hivemq.com:8884/mqtt"};
+  var ROOT = "trtrs-party/v1/";
+  var CODE_RE = /^[ab][a-z0-9]{5}$/;
+  var AL = "abcdefghjkmnpqrstuvwxyz23456789";
   var $ = function(id){ return document.getElementById(id); };
-  var CODE_RE = /^g(\d{1,2})t(\d{1,2})-([a-z0-9]{5})$/;
-  var players = 33, traitors = 7, traitorsTouched = false;
-  var game = null, seat = null, pending = null, H = null, tab = "role", TS = [];
+  var game = null;   // {code}
+  var H = null;      // host record, only on the host phone: {t,touched,round,roles:{pid:"t"|"f"},players:{pid:{name,at}},clues}
+  var me = null;     // this phone as a player: {pid,name,joined,removed,role:{round,role,mates,n,t}}
+  var state = null;  // what the host last announced: {phase,round,n,t}
+  var client = null, tab = "role", TS = [];
 
   function store(k, v){ try{ if(v===undefined) return localStorage.getItem(k); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k, v); }catch(e){} return null; }
   function el(tag, props){ var e=document.createElement(tag), k; if(props) for(k in props){ var v=props[k]; if(v==null||v===false) continue; if(k==="class") e.className=v; else if(k==="text") e.textContent=v; else if(k.slice(0,2)==="on") e.addEventListener(k.slice(2), v); else e.setAttribute(k, v===true?"":v); }
     for(var i=2;i<arguments.length;i++) add(e, arguments[i]); return e; }
   function add(e, c){ if(c==null||c===false) return; if(Array.isArray(c)) c.forEach(function(x){ add(e,x); }); else e.appendChild(typeof c==="string" ? document.createTextNode(c) : c); }
   function btn(text, fn, cls){ return el("button",{type:"button",class:"btn"+(cls?" "+cls:""),text:text,onclick:fn}); }
-  function twoTap(text, sure, fn, cls){ var armed=false, b=el("button",{type:"button",class:cls||"link",text:text}); b.onclick=function(){ if(armed) fn(); else { armed=true; b.textContent=sure; setTimeout(function(){ armed=false; b.textContent=text; },4000); } }; return b; }
+  function twoTap(b, sure, fn){ var text=b.textContent, armed=false, to=null; b.onclick=function(){ if(armed){ armed=false; clearTimeout(to); b.textContent=text; fn(); } else { armed=true; b.textContent=sure; to=setTimeout(function(){ armed=false; b.textContent=text; },4000); } }; return b; }
+  function rint(n){ var b=new Uint32Array(1), lim=Math.floor(4294967296/n)*n; for(;;){ try{ crypto.getRandomValues(b); }catch(e){ b[0]=Math.floor(Math.random()*4294967296); } if(b[0]<lim) return b[0]%n; } }
+  function rid(n){ var s=""; while(s.length<n) s+=AL[rint(AL.length)]; return s; }
+  function shuffle(a){ for(var j=a.length-1;j>0;j--){ var k=rint(j+1), t=a[j]; a[j]=a[k]; a[k]=t; } return a; }
+  function saveHost(){ if(H&&game) store("traitors-host:"+game.code, JSON.stringify(H)); }
+  function saveMe(){ if(me&&game) store("traitors-me:"+game.code, JSON.stringify(me)); }
+  function load(k){ try{ var raw=store(k); return raw ? JSON.parse(raw) : null; }catch(e){ return null; } }
 
-  /* ---------- deterministic deal: same code gives the same roles on every phone ---------- */
-  function seedFrom(s){ var h = 1779033703 ^ s.length; for(var i=0;i<s.length;i++){ h = Math.imul(h ^ s.charCodeAt(i), 3432918353); h = h<<13 | h>>>19; } h = Math.imul(h ^ h>>>16, 2246822507); h = Math.imul(h ^ h>>>13, 3266489909); return (h ^ h>>>16)>>>0; }
-  function rng(a){ return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a>>>15, 1 | a); t = t + Math.imul(t ^ t>>>7, 61 | t) ^ t; return ((t ^ t>>>14)>>>0) / 4294967296; }; }
-  function traitorSeats(g){ var r = rng(seedFrom(g.code)), a = []; for(var i=1;i<=g.n;i++) a.push(i); for(var j=a.length-1;j>0;j--){ var k = Math.floor(r()*(j+1)); var tmp=a[j]; a[j]=a[k]; a[k]=tmp; } return a.slice(0,g.t).sort(function(x,y){return x-y;}); }
-  function parse(code){ var m = CODE_RE.exec(code||""); if(!m) return null; var n=+m[1], t=+m[2]; if(n<3||n>40||t<1||t>=n) return null; return {code:code,n:n,t:t}; }
-  function newSeed(){ var al="abcdefghjkmnpqrstuvwxyz23456789", out="", buf=new Uint32Array(5); try{ crypto.getRandomValues(buf); }catch(e){ for(var i=0;i<5;i++) buf[i]=Math.floor(Math.random()*4294967296); } for(var j=0;j<5;j++) out+=al[buf[j]%al.length]; return out; }
-
-  /* ---------- sound ---------- */
-  var AC=null;
+  /* ---------- sound + screen ---------- */
+  var AC=null, WL=null, wantWake=false;
   function audio(){ try{ AC = AC || new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==="suspended") AC.resume(); }catch(e){} }
   function chime(n){ if(!AC) return; try{ for(var i=0;i<n;i++){ var o=AC.createOscillator(), g=AC.createGain(), t=AC.currentTime+i*0.55; o.type="sine"; o.frequency.value=660; g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.6,t+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t+0.5); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t+0.52); } }catch(e){} }
+  function wake(on){ wantWake=on; try{ if(on){ if(navigator.wakeLock && !WL) navigator.wakeLock.request("screen").then(function(l){ WL=l; l.addEventListener("release",function(){ if(WL===l) WL=null; }); if(!wantWake){ l.release(); } },function(){}); } else if(WL){ var l=WL; WL=null; l.release(); } }catch(e){} }
 
-  /* ---------- setup ---------- */
+  /* ---------- the relay ---------- */
+  function T(s){ return ROOT+game.code+"/"+s; }
+  function setConn(t){ $("conn").hidden=!t; $("conn").textContent=t||""; }
+  function disconnect(){ if(client){ var c=client; client=null; try{ c.end(true); }catch(e){} } }
+  function connect(){ disconnect(); if(!game) return;
+    if(typeof mqtt==="undefined"){ setConn("The page didn't load fully. Reload it."); return; }
+    setConn("Connecting…");
+    var c;
+    try{ c = client = mqtt.connect(BROKERS[game.code.charAt(0)], {clientId:"trt-"+rid(12), clean:true, keepalive:20, reconnectPeriod:2000, connectTimeout:8000}); }
+    catch(e){ setConn("Couldn't connect. Reload the page."); return; }
+    c.on("connect", function(){ if(c!==client) return; setConn("");
+      c.subscribe(T("state"),{qos:1}); c.subscribe(T("role/"+me.pid),{qos:1});
+      if(H){ c.subscribe(T("join/+"),{qos:1}); pubState(); }
+      if(me.joined) pubJoin(); });
+    c.on("close", function(){ if(c!==client) return; setConn("Connection lost. Reconnecting…"); });
+    c.on("error", function(){});
+    c.on("message", function(topic, payload){ if(c!==client) return; var text=""; try{ text=new TextDecoder().decode(payload); }catch(e){ text=String(payload); } onMsg(topic.slice(T("").length), text); });
+  }
+  function pub(sub, obj, retain){ if(!client) return; try{ client.publish(T(sub), obj===null ? "" : JSON.stringify(obj), {qos:1, retain:!!retain}); }catch(e){} }
+  function onMsg(sub, text){ var d=null; if(text){ try{ d=JSON.parse(text); }catch(e){ return; } }
+    if(sub==="state"){ if(d && !H){ state=d; drawRole(); } }
+    else if(sub==="role/"+me.pid){ if(!d) return;
+      if(d.gone){ me.joined=false; me.role=null; me.removed=true; }
+      else if(d.role==="t"||d.role==="f"){ if(!me.role || d.round>=me.role.round){ me.role=d; me.joined=true; me.removed=false; } }
+      saveMe(); drawRole(); }
+    else if(H && sub.indexOf("join/")===0){ if(d && typeof d.name==="string" && d.name.trim()) hostJoin(sub.slice(5), d.name.trim().slice(0,24)); }
+  }
+  function pubJoin(){ pub("join/"+me.pid, {name:me.name}, true); }
+
+  /* ---------- host: roster and deal ---------- */
+  function ids(){ return Object.keys(H.players).sort(function(a,b){ return H.players[a].at-H.players[b].at; }); }
+  function lateIds(){ return H.round ? ids().filter(function(p){ return !H.roles[p]; }) : []; }
   function suggest(n){ return (n>=20&&n<=25) ? 5 : Math.max(1, Math.round(n/4.5)); }
   function maxT(n){ return Math.max(1, Math.ceil(n/2)-1); }
-  function drawSetup(){ if(!traitorsTouched) traitors = suggest(players); traitors = Math.min(traitors, maxT(players)); $("pOut").textContent = players; $("tOut").textContent = traitors; $("tHint").textContent = suggest(players)+" is right for "+players; }
-  $("pMinus").onclick=function(){ players=Math.max(4,players-1); drawSetup(); };
-  $("pPlus").onclick=function(){ players=Math.min(40,players+1); drawSetup(); };
-  $("tMinus").onclick=function(){ traitorsTouched=true; traitors=Math.max(1,traitors-1); drawSetup(); };
-  $("tPlus").onclick=function(){ traitorsTouched=true; traitors=Math.min(maxT(players),traitors+1); drawSetup(); };
-  $("create").onclick=function(){ open("g"+players+"t"+traitors+"-"+newSeed(), true); };
-  $("joinForm").addEventListener("submit", function(e){ e.preventDefault(); var c=$("codeInput").value.trim().toLowerCase().replace(/^.*#/,"").replace(/\s+/g,""); if(parse(c)){ $("joinErr").hidden=true; open(c,false); } else $("joinErr").hidden=false; });
-
-  /* ---------- game shell ---------- */
-  function newHost(){ return {clues:["","",""]}; }
-  function saveHost(){ if(H&&game) store("traitors-host:"+game.code, JSON.stringify(H)); }
-  function open(code, dealer){ try{ location.hash = code; }catch(e){} show(code, dealer); }
-  function show(code, dealer){
-    game = parse(code); H = null;
-    if(!game){ $("game").hidden=true; $("setup").hidden=false; $("joinBox").hidden=false; return; }
-    $("setup").hidden=true; $("joinBox").hidden=true; $("game").hidden=false;
-    $("mPlayers").textContent=game.n; $("mTraitors").textContent=game.t; $("pickN").textContent=game.n;
-    try{ var raw=store("traitors-host:"+game.code); if(raw) H=JSON.parse(raw); }catch(e){ H=null; }
-    if(H && !Array.isArray(H.clues)) H.clues=["","",""];
-    mission=null; $("qrBox").style.order = (H||dealer) ? "-1" : "0";
-    if(dealer && !H){ H=newHost(); saveHost(); }
-    var saved = +store("traitors:"+game.code); seat = (saved>=1 && saved<=game.n) ? saved : null;
-    var box=$("seats"); box.textContent="";
-    for(var i=1;i<=game.n;i++){ (function(n){ box.appendChild(el("button",{type:"button","aria-label":"Player number "+n,onclick:function(){ pending=n; $("cSeat").textContent=n; stage("confirm"); }}, el("b",{text:String(n)}))); })(i); }
-    stage(seat ? "reveal" : "pick");
-    var slot=$("qrSlot"); slot.textContent=""; add(slot, qrBlock());
-    setTab(H && !dealer ? (store("traitors-tab:"+game.code)||"role") : "role");
+  function pubState(){ var dealt=!!H.round; state={phase:dealt?"dealt":"lobby", round:H.round||0, n:dealt?Object.keys(H.roles).length:ids().length, t:dealt?traitorIds().length:H.t}; pub("state", state, true); }
+  function traitorIds(){ return Object.keys(H.roles).filter(function(p){ return H.roles[p]==="t"; }); }
+  function sendRole(pid){ var ts=traitorIds(), d={round:H.round, role:H.roles[pid], n:Object.keys(H.roles).length, t:ts.length};
+    if(d.role==="t") d.mates=ts.filter(function(x){ return x!==pid; }).map(function(x){ return H.players[x] ? H.players[x].name : "?"; });
+    pub("role/"+pid, d, true); }
+  function hostJoin(pid, name){ var p=H.players[pid];
+    if(!p) H.players[pid]={name:name, at:Date.now()}; else p.name=name;
+    saveHost(); if(H.round && H.roles[pid]) sendRole(pid);
+    pubState(); drawLobby(); drawRole(); }
+  function deal(){ var all=shuffle(ids()); if(all.length<3 || H.t>=all.length) return;
+    H.round=(H.round||0)+1; H.roles={}; all.forEach(function(p,i){ H.roles[p] = i<H.t ? "t" : "f"; });
+    saveHost(); all.forEach(sendRole); pubState(); drawLobby(); drawRole(); }
+  function letIn(){ lateIds().forEach(function(p){ H.roles[p]="f"; }); saveHost(); Object.keys(H.roles).forEach(function(p){ if(H.roles[p]==="f") sendRole(p); }); pubState(); drawLobby(); }
+  function removePlayer(pid){ delete H.players[pid]; delete H.roles[pid]; saveHost();
+    pub("join/"+pid, null, true); pub("role/"+pid, null, true); pub("role/"+pid, {gone:1}, false);
+    pubState(); drawLobby(); }
+  function drawLobby(){ if(!H) return; var all=ids(), n=all.length, late=lateIds(), dealt=!!H.round;
+    if(!H.touched) H.t=suggest(n); H.t=Math.max(1, Math.min(H.t, maxT(n)));
+    $("lCount").textContent=n; $("lEmpty").hidden=n>0;
+    var list=$("lList"); list.textContent="";
+    all.forEach(function(p){ var rm=el("button",{type:"button",class:"mini",text:"Remove","aria-label":"Remove "+H.players[p].name}); twoTap(rm,"Sure?",function(){ removePlayer(p); });
+      list.appendChild(el("li",null, el("span",{class:"nm",text:H.players[p].name}), late.indexOf(p)>=0 ? el("span",{class:"pill",text:"No role yet"}) : null, rm)); });
+    $("tOut").textContent=H.t; $("tHint").textContent = n<3 ? "Set once people join" : suggest(n)+" is right for "+n;
+    var can = n>=3 && H.t<n, d=$("deal");
+    d.disabled=!can; d.className = dealt ? "btn ghost" : "btn";
+    dealBase = dealt ? "Deal again" : "Deal the roles"; d.textContent = can ? dealBase : "Need at least 3 players";
+    $("dealt").hidden=!dealt; if(dealt){ var tn=traitorIds().length; $("dealt").textContent="Roles are dealt: "+Object.keys(H.roles).length+" players, "+tn+" Traitor"+(tn===1?"":"s")+". Everyone can now hold their screen to see their role."; }
+    $("lateBox").hidden=!late.length; if(late.length) $("lateMsg").textContent = late.map(function(p){ return H.players[p].name; }).join(", ")+(late.length===1?" joined":" joined")+" after the deal and "+(late.length===1?"has":"have")+" no role.";
+    $("dealHint").textContent = dealt ? "Dealing again gives everyone a brand-new role. Removing a player takes their role out of the game." : "Wait until everyone is in the list, then deal. Each phone gets its role at once.";
   }
-  function setTab(t){ tab = H ? t : "role"; if(game) store("traitors-tab:"+game.code, tab);
-    $("tabs").hidden = !H; $("takeOver").hidden = !!H; $("hostBox").hidden = !H; $("youBox").hidden = !!(H && H.noPlay);
-    if(H){ $("hostMsg").textContent = H.noPlay ? "You're hosting only. Set the player count without yourself, and run the missions from the Missions tab." : "The Missions tab is yours. You get a role too: pick your number below."; $("playToggle").textContent = H.noPlay ? "Actually, I'm playing too" : "I'm hosting only, not playing"; }
-    $("tabHost").setAttribute("aria-selected", tab==="host"); $("tabRole").setAttribute("aria-selected", tab==="role");
-    $("role").hidden = tab!=="role"; $("host").hidden = tab!=="host"; hide(); if(tab==="host") renderHost(); else clearT(); }
-  $("tabHost").onclick=function(){ setTab("host"); };
-  $("tabRole").onclick=function(){ setTab("role"); };
-  $("takeOver").onclick=function(){ H=newHost(); saveHost(); mission=null; setTab("role"); };
-  $("playToggle").onclick=function(){ H.noPlay=!H.noPlay; saveHost(); setTab("role"); };
-  $("notHost").onclick=function(){ store("traitors-host:"+game.code, null); H=null; mission=null; setTab("role"); };
-  function stage(s){ $("pick").hidden = s!=="pick"; $("confirm").hidden = s!=="confirm"; $("reveal").hidden = s!=="reveal"; if(s==="reveal") $("rSeat").textContent=seat; hide(); }
-  $("cBack").onclick=function(){ stage("pick"); };
-  $("cYes").onclick=function(){ seat=pending; store("traitors:"+game.code, String(seat)); stage("reveal"); };
-  $("wrong").onclick=function(){ seat=null; store("traitors:"+game.code, null); stage("pick"); };
-  (function(){ var b=$("newGame"), armed=false; b.onclick=function(){ if(!armed){ armed=true; b.textContent="Tap again"; setTimeout(function(){ armed=false; b.textContent="New game"; },4000); return; } armed=false; b.textContent="New game"; clearT(); try{ location.hash=""; }catch(e){} show("",false); window.scrollTo(0,0); }; })();
+  var dealBase="Deal the roles", dealArmed=false, dealTo=null;
+  $("deal").onclick=function(){ var d=this; if(!H) return; if(!H.round){ deal(); return; }
+    if(dealArmed){ dealArmed=false; clearTimeout(dealTo); deal(); } else { dealArmed=true; d.textContent="Tap again to re-deal everyone"; dealTo=setTimeout(function(){ dealArmed=false; drawLobby(); },4000); } };
+  $("letIn").onclick=function(){ if(H) letIn(); };
+  $("tMinus").onclick=function(){ if(!H) return; H.touched=true; H.t=Math.max(1,H.t-1); saveHost(); drawLobby(); if(!H.round) pubState(); };
+  $("tPlus").onclick=function(){ if(!H) return; H.touched=true; H.t=Math.min(maxT(ids().length),H.t+1); saveHost(); drawLobby(); if(!H.round) pubState(); };
+  twoTap($("endGame"), "Tap again to end the game", function(){ goHome(); });
+  twoTap($("leave"), "Tap again to leave", function(){ goHome(); });
+  function goHome(){ try{ location.hash=""; }catch(e){} show("",false); window.scrollTo(0,0); }
 
-  /* ---------- hold to reveal ---------- */
+  /* ---------- every phone: my role ---------- */
+  function stage(s){ ["join","wait","late","reveal"].forEach(function(x){ $(x).hidden = x!==s; }); }
+  function drawRole(){ if(!me) return; var dealt = state && state.phase==="dealt";
+    $("removedMsg").hidden=!me.removed;
+    $("joinMsg").textContent = H ? "Playing too? Add your name to get a role. Hosting only? Skip this." : "Type your name so the host can see you're in.";
+    if(!me.joined){ hideRole(); stage("join"); return; }
+    if(me.role && (!state || state.round<=me.role.round)){
+      $("rName").textContent=me.name;
+      $("rMsg").textContent = (me.role.round>1 ? "New roles were dealt (round "+me.role.round+"). " : "")+"Shield your screen. Press and hold to read your secret identity; let go to hide it.";
+      stage("reveal"); return; }
+    hideRole();
+    if(dealt){ $("lName").textContent=me.name; stage("late"); return; }
+    $("wName").textContent=me.name; $("wCount").textContent = state ? state.n+(state.n===1?" player":" players")+" in so far." : ""; stage("wait"); }
+  $("join").addEventListener("submit", function(e){ e.preventDefault(); if(!me) return; var name=$("nameInput").value.trim().replace(/\s+/g," ").slice(0,24); if(!name){ $("nameInput").focus(); return; }
+    me.name=name; me.joined=true; me.removed=false; saveMe(); store("traitors-name", name); pubJoin(); drawRole(); });
+  $("rename").onclick=function(){ me.joined=false; saveMe(); drawRole(); $("nameInput").focus(); };
+
   var hold=$("hold");
-  function reveal(){ if(!game||!seat) return; var ts=traitorSeats(game), isT=ts.indexOf(seat)>=0; hold.className="hold "+(isT?"traitor":"faithful");
-    $("holdRole").textContent = isT ? "Traitor" : "Faithful";
-    if(isT){ var others=ts.filter(function(x){return x!==seat;}); $("holdNote").textContent = (others.length ? "Your fellow Traitor"+(others.length>1?"s":"")+": No. "+others.join(", No. ")+". " : "You work alone. ")+"Blend in, mislead the Faithful and avoid being banished."; }
-    else $("holdNote").textContent = game.t+" Traitor"+(game.t>1?"s are":" is")+" hiding among you. Observe, investigate and vote wisely."; }
-  function hide(){ hold.className="hold"; $("holdRole").textContent="Hold to reveal"; $("holdNote").textContent="Keep your finger down"; }
+  function reveal(){ if(!me||!me.role) return; var r=me.role, isT=r.role==="t", n=(state&&state.round===r.round&&state.n)||r.n, t=r.t;
+    hold.className="hold "+(isT?"traitor":"faithful"); $("holdRole").textContent = isT ? "Traitor" : "Faithful";
+    if(isT){ var m=r.mates||[]; $("holdNote").textContent = (m.length ? "Your fellow Traitor"+(m.length>1?"s":"")+": "+m.join(", ")+". " : "You work alone. ")+"Blend in, mislead the Faithful and avoid being banished."; }
+    else $("holdNote").textContent = t+" Traitor"+(t>1?"s are":" is")+" hiding among the "+n+" of you. Observe, investigate and vote wisely."; }
+  function hideRole(){ hold.className="hold"; $("holdRole").textContent="Hold to reveal"; $("holdNote").textContent="Keep your finger down"; }
   hold.addEventListener("pointerdown", function(e){ e.preventDefault(); try{ hold.setPointerCapture(e.pointerId); }catch(x){} reveal(); });
-  ["pointerup","pointercancel","pointerleave","blur"].forEach(function(ev){ hold.addEventListener(ev, hide); });
+  ["pointerup","pointercancel","pointerleave","blur"].forEach(function(ev){ hold.addEventListener(ev, hideRole); });
   hold.addEventListener("contextmenu", function(e){ e.preventDefault(); });
   hold.addEventListener("keydown", function(e){ if(e.key===" "||e.key==="Enter"){ e.preventDefault(); reveal(); } });
-  hold.addEventListener("keyup", hide);
-  document.addEventListener("visibilitychange", hide);
+  hold.addEventListener("keyup", hideRole);
+  document.addEventListener("visibilitychange", function(){ hideRole(); if(!document.hidden && H && tab==="game") wake(true); });
+
+  /* ---------- shell ---------- */
+  function open(code, dealer){ try{ location.hash = code; }catch(e){} show(code, dealer); }
+  function show(code, dealer){
+    disconnect(); clearT(); setConn("");
+    game = CODE_RE.test(code||"") ? {code:code} : null; H=null; me=null; state=null; mission=null;
+    if(!game){ $("game").hidden=true; $("setup").hidden=false; $("joinBox").hidden=false; return; }
+    $("setup").hidden=true; $("joinBox").hidden=true; $("game").hidden=false;
+    H = load("traitors-host:"+game.code);
+    if(!H && dealer) H={t:1,touched:false,round:0};
+    if(H){ if(!H.players||typeof H.players!=="object") H.players={}; if(!H.roles||typeof H.roles!=="object") H.roles={}; if(!Array.isArray(H.clues)) H.clues=["","",""]; H.t=+H.t||1; H.round=+H.round||0; saveHost(); }
+    me = load("traitors-me:"+game.code);
+    if(!me || !me.pid) me={pid:rid(14), name:"", joined:false, role:null};
+    saveMe(); $("nameInput").value = me.name || store("traitors-name") || "";
+    var slot=$("qrSlot"); slot.textContent=""; if(H) add(slot, qrBlock());
+    $("leave").hidden=!!H;
+    setTab(H ? (dealer ? "game" : (store("traitors-tab:"+game.code)||"game")) : "role");
+    connect();
+  }
+  function setTab(t){ tab = H ? t : "role"; if(game) store("traitors-tab:"+game.code, tab);
+    $("tabs").hidden=!H;
+    [["game","tabGame","lobby"],["host","tabHost","host"],["role","tabRole","role"]].forEach(function(x){ $(x[1]).setAttribute("aria-selected", tab===x[0]); $(x[2]).hidden = tab!==x[0]; });
+    hideRole(); clearT();
+    if(tab==="host") renderHost(); if(tab==="game"){ drawLobby(); wake(true); } if(tab==="role") drawRole(); }
+  $("tabGame").onclick=function(){ setTab("game"); };
+  $("tabHost").onclick=function(){ setTab("host"); };
+  $("tabRole").onclick=function(){ setTab("role"); };
+
+  $("create").onclick=function(){ var b=this, keys=Object.keys(BROKERS), i=0; b.disabled=true; b.textContent="Connecting…"; $("createErr").hidden=true;
+    function reset(){ b.disabled=false; b.textContent="Host a new game"; }
+    function next(){ if(i>=keys.length || typeof mqtt==="undefined"){ reset(); $("createErr").hidden=false; return; }
+      var k=keys[i++], done=false, c=null, to=setTimeout(function(){ fin(false); },6000);
+      function fin(ok){ if(done) return; done=true; clearTimeout(to); try{ if(c) c.end(true); }catch(e){} if(ok){ reset(); open(k+rid(5), true); } else next(); }
+      try{ c=mqtt.connect(BROKERS[k],{clientId:"trt-"+rid(12),reconnectPeriod:0,connectTimeout:5500}); c.on("connect",function(){ fin(true); }); c.on("error",function(){ fin(false); }); c.on("close",function(){ fin(false); }); }catch(e){ fin(false); } }
+    next(); };
+  $("joinForm").addEventListener("submit", function(e){ e.preventDefault(); var c=$("codeInput").value.trim().toLowerCase().replace(/^.*#/,"").replace(/\s+/g,""); if(CODE_RE.test(c)){ $("joinErr").hidden=true; open(c,false); } else $("joinErr").hidden=false; });
 
   /* ---------- QR ---------- */
-  function link(){ return game ? (BASE_URL || location.href).replace(/#.*$/,"")+"#"+game.code : ""; }
+  function link(){ return game ? location.href.replace(/#.*$/,"")+"#"+game.code : ""; }
   function qrBlock(){ var out=[], url=link(), ok=false;
     if(typeof qrcode==="function"){ try{ var q=qrcode(0,"M"); q.addData(url); q.make(); var n=q.getModuleCount(), quiet=2, cell=Math.max(3,Math.floor(460/(n+quiet*2))), size=cell*(n+quiet*2), cv=el("canvas",{width:size,height:size,role:"img","aria-label":"QR code that opens this game"}), c=cv.getContext("2d"); c.fillStyle="#fff"; c.fillRect(0,0,size,size); c.fillStyle="#000"; for(var r=0;r<n;r++) for(var k=0;k<n;k++) if(q.isDark(r,k)) c.fillRect((k+quiet)*cell,(r+quiet)*cell,cell,cell); out.push(el("div",{class:"qrwrap"},cv)); ok=true; }catch(e){} }
     if(!ok) out.push(el("p",{class:"muted center",text:"The QR code could not be drawn. Share the code below instead."}));
-    if(!BASE_URL && location.protocol==="file:") out.push(el("p",{class:"err center",text:"This page is open as a file on this device, so other phones can't reach it. Put it on a web host and open it from there."}));
+    if(location.protocol==="file:") out.push(el("p",{class:"err center",text:"This page is open as a file on this device, so other phones can't reach it. Open it from the website instead."}));
     out.push(el("p",{class:"code",text:game.code}));
     out.push(el("p",{class:"muted center",text:"No camera? Open the same page and type this code."}));
     return out; }
@@ -2599,8 +2688,6 @@ var qrcode = function() {
     {t:"The Hidden Shield", sum:"A shield is hidden in the room. Three clues, one at a time. First to find it is safe from the next murder.", prize:"Immunity and $10", say:["Somewhere in this room is a shield. Three clues will be revealed. The first person to find it wins immunity from the next murder.","Remember: the shield does not protect you from being banished."]}
   ];
   var mission = null, triv = 0, clueN = 0;
-  var WL=null;
-  function wake(on){ try{ if(on){ if(navigator.wakeLock && !WL) navigator.wakeLock.request("screen").then(function(l){ WL=l; },function(){}); } else if(WL){ WL.release(); WL=null; } }catch(e){} }
   function clearT(){ TS.forEach(function(x){ clearInterval(x); clearTimeout(x); }); TS=[]; wake(false); }
   function sayBlock(lines){ return el("div",{class:"say"}, lines.map(function(l){ return el("p",{text:l}); })); }
   function timerEl(secs, label){ var left=secs, id=null, box=el("div",{class:"timer"}), out=el("output"), go=btn("Start",toggle,"red"), rs=btn("Reset",reset,"ghost");
@@ -2612,7 +2699,7 @@ var qrcode = function() {
 
   function renderHost(){ clearT(); var root=$("host"); root.textContent="";
     if(mission===null){
-      root.appendChild(el("p",{class:"meta",text:"The game happens in the room. Start a mission here when it's time."}));
+      root.appendChild(el("p",{class:"muted center",text:"The game happens in the room. Start a mission here when it's time."}));
       MISSIONS.forEach(function(m,i){ root.appendChild(el("section",{class:"panel"}, el("p",{class:"kicker",text:"Mission "+(i+1)+" · "+m.prize}), el("h2",{class:"mt",text:m.t}), el("p",{text:m.sum}), btn("Start mission",function(){ audio(); mission=i; triv=0; clueN=0; renderHost(); window.scrollTo(0,0); }))); });
       return; }
     var m=MISSIONS[mission];
@@ -2620,8 +2707,9 @@ var qrcode = function() {
       el("div",{class:"tool"}, mission===0 ? tower() : mission===1 ? trivia() : shield()),
       el("button",{type:"button",class:"link",text:"Back to missions",onclick:function(){ mission=null; renderHost(); }}))); }
 
-  function tower(){ var teams = game.n>=20 ? 5 : game.n>=12 ? 4 : game.n>=6 ? 3 : 2, lo=Math.floor(game.n/teams), hi=Math.ceil(game.n/teams);
-    return [el("p",{class:"note",text:"Split into "+teams+" teams of "+(lo===hi?lo:lo+" or "+hi)+". Each team gets 15 plastic cups. Tallest freestanding tower when the chime sounds wins."}), timerEl(60,"Build time")]; }
+  function tower(){ var n=ids().length, teams = n>=20 ? 5 : n>=12 ? 4 : n>=6 ? 3 : 2, lo=Math.floor(n/teams), hi=Math.ceil(n/teams);
+    var split = n>=4 ? "Split into "+teams+" teams of "+(lo===hi?lo:lo+" or "+hi)+". " : "Split into even teams. ";
+    return [el("p",{class:"note",text:split+"Each team gets 15 plastic cups. Tallest freestanding tower when the chime sounds wins."}), timerEl(60,"Build time")]; }
   function trivia(){ var box=el("div",{class:"tool"});
     function draw(){ box.textContent="";
       if(triv<TRIVIA.length){ add(box,[el("p",{class:"kicker",text:"Question "+(triv+1)+" of "+TRIVIA.length}), el("p",{class:"big",style:"font-size:26px",text:TRIVIA[triv][0]}), el("p",{class:"center",style:"color:var(--gold)",text:"Answer: "+TRIVIA[triv][1]}),
@@ -2641,9 +2729,9 @@ var qrcode = function() {
     return out; }
 
   /* ---------- route ---------- */
-  function route(){ var h=(location.hash||"").replace(/^#/,"").toLowerCase(); if(game && h===game.code) return; clearT(); show(h,false); }
+  function route(){ var h=(location.hash||"").replace(/^#/,"").toLowerCase(); if(game && h===game.code) return; show(h,false); }
   window.addEventListener("hashchange", route);
-  drawSetup(); route();
+  route();
 })();
 </script>
 </body>

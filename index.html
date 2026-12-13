@@ -97,12 +97,23 @@ button{touch-action:manipulation}
 .timer.done output{color:var(--blood)}
 .tally{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .tally li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--edge);padding-bottom:6px;font-variant-numeric:tabular-nums}
+@media (min-width:900px){
+body.tv main{max-width:1280px}
+body.tv #lobby{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}
+body.tv #lobby>section:first-child{grid-row:1 / span 4}
+body.tv .qrwrap canvas{width:min(40vw,60vh);height:min(40vw,60vh)}
+body.tv #lobby .panel h2{font-size:24px}
+body.tv #lobby .scanhint{font-size:24px;color:var(--parchment)}
+body.tv .code{font-size:34px}
+body.tv .count{font-size:76px}
+body.tv .plist{display:grid;grid-template-columns:1fr 1fr;column-gap:28px;font-size:23px}
+}
 </style>
 
 <!-- HOME -->
 <section class="panel" id="setup">
   <h2>Host a game</h2>
-  <p class="muted">This phone becomes the host phone. It shows the QR code, sees who has joined, deals the roles at random and runs the three missions.</p>
+  <p class="muted">Start it on a computer plugged into the TV, or on a phone. This screen shows the QR code and who has joined, deals the roles at random and runs the three missions. It doesn't have to play.</p>
   <button type="button" class="btn" id="create">Host a new game</button>
   <p class="err" id="createErr" hidden>Couldn't reach the game server. Check this phone's internet and try again, or use the <a href="classic.html">pick-a-number version</a>, which needs no server.</p>
 </section>
@@ -129,6 +140,7 @@ button{touch-action:manipulation}
   <div id="lobby" hidden>
     <section class="panel">
       <h2>Everyone scans this</h2>
+      <p class="muted center scanhint">Point your phone camera at the code, then type your name.</p>
       <div id="qrSlot" style="display:flex;flex-direction:column;gap:12px"></div>
       <button type="button" class="btn ghost" id="copy">Copy link</button>
     </section>
@@ -152,7 +164,9 @@ button{touch-action:manipulation}
       <button type="button" class="btn" id="deal">Deal the roles</button>
       <p class="muted" id="dealHint">Wait until everyone is in the list, then deal. Each phone gets its role at once.</p>
     </section>
+    <p class="muted" id="hostTip">Running the game from your phone? Scan the code, then tap "I'm the host" at the bottom of your phone's page to get these controls there.</p>
     <button type="button" class="link" id="endGame">End this game</button>
+    <button type="button" class="link" id="notHost" hidden>I'm not the host</button>
   </div>
 
   <!-- every phone: my role -->
@@ -186,6 +200,7 @@ button{touch-action:manipulation}
         </button>
       </div>
     </section>
+    <button type="button" class="link" id="beHost">I'm the host</button>
     <button type="button" class="link" id="leave">Leave this game</button>
   </div>
 
@@ -2509,6 +2524,9 @@ var qrcode = function() {
   var me = null;     // this phone as a player: {pid,name,joined,removed,role:{round,role,mates,n,t}}
   var state = null;  // what the host last announced: {phase,round,n,t}
   var client = null, tab = "role", TS = [];
+  var R = false;     // this phone asked for host controls; the host screen still does the dealing
+  var V = null;      // the lobby as hosts see it: {players:[{id,name,late}],t,round,dn,dt}
+  var clues = ["","",""];
 
   function store(k, v){ try{ if(v===undefined) return localStorage.getItem(k); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k, v); }catch(e){} return null; }
   function el(tag, props){ var e=document.createElement(tag), k; if(props) for(k in props){ var v=props[k]; if(v==null||v===false) continue; if(k==="class") e.className=v; else if(k==="text") e.textContent=v; else if(k.slice(0,2)==="on") e.addEventListener(k.slice(2), v); else e.setAttribute(k, v===true?"":v); }
@@ -2541,19 +2559,24 @@ var qrcode = function() {
     catch(e){ setConn("Couldn't connect. Reload the page."); return; }
     c.on("connect", function(){ if(c!==client) return; setConn("");
       c.subscribe(T("state"),{qos:1}); c.subscribe(T("role/"+me.pid),{qos:1});
-      if(H){ c.subscribe(T("join/+"),{qos:1}); pubState(); }
+      if(H){ c.subscribe(T("join/+"),{qos:1}); c.subscribe(T("cmd"),{qos:1}); sync(); } else if(R) hello();
       if(me.joined) pubJoin(); });
     c.on("close", function(){ if(c!==client) return; setConn("Connection lost. Reconnecting…"); });
     c.on("error", function(){});
     c.on("message", function(topic, payload){ if(c!==client) return; var text=""; try{ text=new TextDecoder().decode(payload); }catch(e){ text=String(payload); } onMsg(topic.slice(T("").length), text); });
   }
   function pub(sub, obj, retain){ if(!client) return; try{ client.publish(T(sub), obj===null ? "" : JSON.stringify(obj), {qos:1, retain:!!retain}); }catch(e){} }
+  var Q=[], qTimer=null;   // the relay throttles bursts, so the host screen sends a few messages a second, in order
+  function qpub(sub, obj, retain){ for(var i=Q.length-1;i>=0;i--) if(Q[i][0]===sub && Q[i][2]===retain) Q.splice(i,1); Q.push([sub,obj,retain]);
+    if(!qTimer) qTimer=setInterval(function(){ var m=Q.shift(); if(m) pub(m[0],m[1],m[2]); if(!Q.length){ clearInterval(qTimer); qTimer=null; } },110); }
   function onMsg(sub, text){ var d=null; if(text){ try{ d=JSON.parse(text); }catch(e){ return; } }
     if(sub==="state"){ if(d && !H){ state=d; drawRole(); } }
     else if(sub==="role/"+me.pid){ if(!d) return;
       if(d.gone){ me.joined=false; me.role=null; me.removed=true; }
       else if(d.role==="t"||d.role==="f"){ if(!me.role || d.round>=me.role.round){ me.role=d; me.joined=true; me.removed=false; } }
       saveMe(); drawRole(); }
+    else if(sub==="lobby"){ if(d && R && !H && Array.isArray(d.players)){ V=d; if(tab==="game") drawLobby(); } }
+    else if(H && sub==="cmd"){ if(d) doCmd(d); }
     else if(H && sub.indexOf("join/")===0){ if(d && typeof d.name==="string" && d.name.trim()) hostJoin(sub.slice(5), d.name.trim().slice(0,24)); }
   }
   function pubJoin(){ pub("join/"+me.pid, {name:me.name}, true); }
@@ -2563,42 +2586,53 @@ var qrcode = function() {
   function lateIds(){ return H.round ? ids().filter(function(p){ return !H.roles[p]; }) : []; }
   function suggest(n){ return (n>=20&&n<=25) ? 5 : Math.max(1, Math.round(n/4.5)); }
   function maxT(n){ return Math.max(1, Math.ceil(n/2)-1); }
-  function pubState(){ var dealt=!!H.round; state={phase:dealt?"dealt":"lobby", round:H.round||0, n:dealt?Object.keys(H.roles).length:ids().length, t:dealt?traitorIds().length:H.t}; pub("state", state, true); }
+  function normT(){ var n=ids().length; if(!H.touched) H.t=suggest(n); H.t=Math.max(1, Math.min(H.t, maxT(n))); }
+  function view(){ var late=lateIds(); return {players:ids().map(function(p){ return {id:p, name:H.players[p].name, late:late.indexOf(p)>=0}; }), t:H.t, round:H.round, dn:Object.keys(H.roles).length, dt:traitorIds().length}; }
+  var syncTo=null;
+  function sync(){ normT(); calcState(); V=view(); drawLobby(); if(syncTo) return; syncTo=setTimeout(function(){ syncTo=null; if(!H) return; qpub("state", state, true); qpub("lobby", V, true); }, 250); }
+  function doCmd(c){ if(!H) return;
+    if(c.a==="hi") sync(); else if(c.a==="deal") deal(); else if(c.a==="letin") letIn(); else if(c.a==="rm"){ if(H.players[c.id]) removePlayer(String(c.id)); }
+    else if(c.a==="t"){ H.touched=true; H.t=Math.max(1, Math.min(+c.v||1, maxT(ids().length))); saveHost(); sync(); } }
+  function hello(){ try{ if(client){ client.subscribe(T("lobby"),{qos:1}); pub("cmd",{a:"hi"},false); } }catch(e){} }
+  function act(c){ if(H) doCmd(c); else if(R) pub("cmd", c, false); }
+  function calcState(){ var dealt=!!H.round; state={phase:dealt?"dealt":"lobby", round:H.round||0, n:dealt?Object.keys(H.roles).length:ids().length, t:dealt?traitorIds().length:H.t}; }
   function traitorIds(){ return Object.keys(H.roles).filter(function(p){ return H.roles[p]==="t"; }); }
   function sendRole(pid){ var ts=traitorIds(), d={round:H.round, role:H.roles[pid], n:Object.keys(H.roles).length, t:ts.length};
     if(d.role==="t") d.mates=ts.filter(function(x){ return x!==pid; }).map(function(x){ return H.players[x] ? H.players[x].name : "?"; });
-    pub("role/"+pid, d, true); }
+    qpub("role/"+pid, d, true); }
   function hostJoin(pid, name){ var p=H.players[pid];
     if(!p) H.players[pid]={name:name, at:Date.now()}; else p.name=name;
     saveHost(); if(H.round && H.roles[pid]) sendRole(pid);
-    pubState(); drawLobby(); drawRole(); }
+    sync(); drawRole(); }
   function deal(){ var all=shuffle(ids()); if(all.length<3 || H.t>=all.length) return;
     H.round=(H.round||0)+1; H.roles={}; all.forEach(function(p,i){ H.roles[p] = i<H.t ? "t" : "f"; });
-    saveHost(); all.forEach(sendRole); pubState(); drawLobby(); drawRole(); }
-  function letIn(){ lateIds().forEach(function(p){ H.roles[p]="f"; }); saveHost(); Object.keys(H.roles).forEach(function(p){ if(H.roles[p]==="f") sendRole(p); }); pubState(); drawLobby(); }
+    saveHost(); all.forEach(sendRole); sync(); drawRole(); }
+  function letIn(){ var late=lateIds(); late.forEach(function(p){ H.roles[p]="f"; }); saveHost(); late.forEach(sendRole); sync(); }
   function removePlayer(pid){ delete H.players[pid]; delete H.roles[pid]; saveHost();
-    pub("join/"+pid, null, true); pub("role/"+pid, null, true); pub("role/"+pid, {gone:1}, false);
-    pubState(); drawLobby(); }
-  function drawLobby(){ if(!H) return; var all=ids(), n=all.length, late=lateIds(), dealt=!!H.round;
-    if(!H.touched) H.t=suggest(n); H.t=Math.max(1, Math.min(H.t, maxT(n)));
+    qpub("join/"+pid, null, true); qpub("role/"+pid, null, true); qpub("role/"+pid, {gone:1}, false);
+    sync(); }
+  function drawLobby(){ if(!H && !R) return; var v = V || {players:[],t:1,round:0,dn:0,dt:0}, all=v.players, n=all.length, late=all.filter(function(p){ return p.late; }), dealt=!!v.round;
     $("lCount").textContent=n; $("lEmpty").hidden=n>0;
+    $("lEmpty").textContent = (R && !V) ? "Waiting for the host screen. Keep the page that started the game open." : "Nobody yet. Names appear here as people scan and join.";
     var list=$("lList"); list.textContent="";
-    all.forEach(function(p){ var rm=el("button",{type:"button",class:"mini",text:"Remove","aria-label":"Remove "+H.players[p].name}); twoTap(rm,"Sure?",function(){ removePlayer(p); });
-      list.appendChild(el("li",null, el("span",{class:"nm",text:H.players[p].name}), late.indexOf(p)>=0 ? el("span",{class:"pill",text:"No role yet"}) : null, rm)); });
-    $("tOut").textContent=H.t; $("tHint").textContent = n<3 ? "Set once people join" : suggest(n)+" is right for "+n;
-    var can = n>=3 && H.t<n, d=$("deal");
-    d.disabled=!can; d.className = dealt ? "btn ghost" : "btn";
-    dealBase = dealt ? "Deal again" : "Deal the roles"; d.textContent = can ? dealBase : "Need at least 3 players";
-    $("dealt").hidden=!dealt; if(dealt){ var tn=traitorIds().length; $("dealt").textContent="Roles are dealt: "+Object.keys(H.roles).length+" players, "+tn+" Traitor"+(tn===1?"":"s")+". Everyone can now hold their screen to see their role."; }
-    $("lateBox").hidden=!late.length; if(late.length) $("lateMsg").textContent = late.map(function(p){ return H.players[p].name; }).join(", ")+(late.length===1?" joined":" joined")+" after the deal and "+(late.length===1?"has":"have")+" no role.";
+    all.forEach(function(p){ var rm=el("button",{type:"button",class:"mini",text:rmArm===p.id?"Sure?":"Remove","aria-label":"Remove "+p.name,onclick:function(){ clearTimeout(rmTo); if(rmArm===p.id){ rmArm=null; act({a:"rm",id:p.id}); } else { rmArm=p.id; rmTo=setTimeout(function(){ rmArm=null; drawLobby(); },4000); drawLobby(); } }});
+      list.appendChild(el("li",null, el("span",{class:"nm",text:p.name}), p.late ? el("span",{class:"pill",text:"No role yet"}) : null, rm)); });
+    $("tOut").textContent=v.t; $("tHint").textContent = n<3 ? "Set once people join" : suggest(n)+" is right for "+n;
+    var can = n>=3 && v.t<n, d=$("deal");
+    d.disabled=!can; d.className = dealt ? "btn ghost" : "btn"; if(!can||!dealt) dealArmed=false;
+    d.textContent = !can ? "Need at least 3 players" : dealArmed ? "Tap again to re-deal everyone" : dealt ? "Deal again" : "Deal the roles";
+    $("dealt").hidden=!dealt; if(dealt) $("dealt").textContent="Roles are dealt: "+v.dn+" players, "+v.dt+" Traitor"+(v.dt===1?"":"s")+". Everyone can now hold their screen to see their role.";
+    $("lateBox").hidden=!late.length; if(late.length) $("lateMsg").textContent = late.map(function(p){ return p.name; }).join(", ")+" joined after the deal and "+(late.length===1?"has":"have")+" no role.";
     $("dealHint").textContent = dealt ? "Dealing again gives everyone a brand-new role. Removing a player takes their role out of the game." : "Wait until everyone is in the list, then deal. Each phone gets its role at once.";
   }
-  var dealBase="Deal the roles", dealArmed=false, dealTo=null;
-  $("deal").onclick=function(){ var d=this; if(!H) return; if(!H.round){ deal(); return; }
-    if(dealArmed){ dealArmed=false; clearTimeout(dealTo); deal(); } else { dealArmed=true; d.textContent="Tap again to re-deal everyone"; dealTo=setTimeout(function(){ dealArmed=false; drawLobby(); },4000); } };
-  $("letIn").onclick=function(){ if(H) letIn(); };
-  $("tMinus").onclick=function(){ if(!H) return; H.touched=true; H.t=Math.max(1,H.t-1); saveHost(); drawLobby(); if(!H.round) pubState(); };
-  $("tPlus").onclick=function(){ if(!H) return; H.touched=true; H.t=Math.min(maxT(ids().length),H.t+1); saveHost(); drawLobby(); if(!H.round) pubState(); };
+  var dealArmed=false, dealTo=null, rmArm=null, rmTo=null;
+  $("deal").onclick=function(){ var d=this; if(!V) return; if(!V.round){ act({a:"deal"}); return; }
+    if(dealArmed){ dealArmed=false; clearTimeout(dealTo); drawLobby(); act({a:"deal"}); } else { dealArmed=true; drawLobby(); dealTo=setTimeout(function(){ dealArmed=false; drawLobby(); },4000); } };
+  $("letIn").onclick=function(){ act({a:"letin"}); };
+  $("tMinus").onclick=function(){ if(V) act({a:"t",v:V.t-1}); };
+  $("tPlus").onclick=function(){ if(V) act({a:"t",v:V.t+1}); };
+  twoTap($("beHost"), "Tap again for host controls", function(){ if(!game||H) return; R=true; store("traitors-rhost:"+game.code,"1"); hello(); setTab("game"); });
+  $("notHost").onclick=function(){ R=false; V=null; if(game) store("traitors-rhost:"+game.code,null); try{ if(client) client.unsubscribe(T("lobby")); }catch(e){} setTab("role"); };
   twoTap($("endGame"), "Tap again to end the game", function(){ goHome(); });
   twoTap($("leave"), "Tap again to leave", function(){ goHome(); });
   function goHome(){ try{ location.hash=""; }catch(e){} show("",false); window.scrollTo(0,0); }
@@ -2607,7 +2641,7 @@ var qrcode = function() {
   function stage(s){ ["join","wait","late","reveal"].forEach(function(x){ $(x).hidden = x!==s; }); }
   function drawRole(){ if(!me) return; var dealt = state && state.phase==="dealt";
     $("removedMsg").hidden=!me.removed;
-    $("joinMsg").textContent = H ? "Playing too? Add your name to get a role. Hosting only? Skip this." : "Type your name so the host can see you're in.";
+    $("joinMsg").textContent = H ? "This is the host screen. If this device is also playing, add a name to get a role. Otherwise skip this." : "Type your name so the host can see you're in.";
     if(!me.joined){ hideRole(); stage("join"); return; }
     if(me.role && (!state || state.round<=me.role.round)){
       $("rName").textContent=me.name;
@@ -2617,7 +2651,7 @@ var qrcode = function() {
     if(dealt){ $("lName").textContent=me.name; stage("late"); return; }
     $("wName").textContent=me.name; $("wCount").textContent = state ? state.n+(state.n===1?" player":" players")+" in so far." : ""; stage("wait"); }
   $("join").addEventListener("submit", function(e){ e.preventDefault(); if(!me) return; var name=$("nameInput").value.trim().replace(/\s+/g," ").slice(0,24); if(!name){ $("nameInput").focus(); return; }
-    me.name=name; me.joined=true; me.removed=false; saveMe(); store("traitors-name", name); pubJoin(); drawRole(); });
+    me.name=name; me.joined=true; me.removed=false; saveMe(); store("traitors-name", name); if(client && client.connected) pubJoin(); drawRole(); });
   $("rename").onclick=function(){ me.joined=false; saveMe(); drawRole(); $("nameInput").focus(); };
 
   var hold=$("hold");
@@ -2631,28 +2665,29 @@ var qrcode = function() {
   hold.addEventListener("contextmenu", function(e){ e.preventDefault(); });
   hold.addEventListener("keydown", function(e){ if(e.key===" "||e.key==="Enter"){ e.preventDefault(); reveal(); } });
   hold.addEventListener("keyup", hideRole);
-  document.addEventListener("visibilitychange", function(){ hideRole(); if(!document.hidden && H && tab==="game") wake(true); });
+  document.addEventListener("visibilitychange", function(){ hideRole(); if(!document.hidden && (H||R) && tab==="game") wake(true); });
 
   /* ---------- shell ---------- */
   function open(code, dealer){ try{ location.hash = code; }catch(e){} show(code, dealer); }
   function show(code, dealer){
-    disconnect(); clearT(); setConn("");
-    game = CODE_RE.test(code||"") ? {code:code} : null; H=null; me=null; state=null; mission=null;
+    disconnect(); clearTimeout(syncTo); syncTo=null; Q=[]; clearT(); setConn("");
+    game = CODE_RE.test(code||"") ? {code:code} : null; H=null; me=null; state=null; mission=null; R=false; V=null; document.body.classList.remove("tv");
     if(!game){ $("game").hidden=true; $("setup").hidden=false; $("joinBox").hidden=false; return; }
     $("setup").hidden=true; $("joinBox").hidden=true; $("game").hidden=false;
     H = load("traitors-host:"+game.code);
     if(!H && dealer) H={t:1,touched:false,round:0};
-    if(H){ if(!H.players||typeof H.players!=="object") H.players={}; if(!H.roles||typeof H.roles!=="object") H.roles={}; if(!Array.isArray(H.clues)) H.clues=["","",""]; H.t=+H.t||1; H.round=+H.round||0; saveHost(); }
+    if(H){ if(!H.players||typeof H.players!=="object") H.players={}; if(!H.roles||typeof H.roles!=="object") H.roles={}; if(!Array.isArray(H.clues)) H.clues=["","",""]; H.t=+H.t||1; H.round=+H.round||0; saveHost(); normT(); V=view(); }
+    R = !H && store("traitors-rhost:"+game.code)==="1";
+    clues = load("traitors-clues:"+game.code); if(!Array.isArray(clues)) clues=["","",""];
     me = load("traitors-me:"+game.code);
     if(!me || !me.pid) me={pid:rid(14), name:"", joined:false, role:null};
     saveMe(); $("nameInput").value = me.name || store("traitors-name") || "";
-    var slot=$("qrSlot"); slot.textContent=""; if(H) add(slot, qrBlock());
-    $("leave").hidden=!!H;
-    setTab(H ? (dealer ? "game" : (store("traitors-tab:"+game.code)||"game")) : "role");
+    var slot=$("qrSlot"); slot.textContent=""; add(slot, qrBlock());
+    setTab((H||R) ? (dealer ? "game" : (store("traitors-tab:"+game.code)||"game")) : "role");
     connect();
   }
-  function setTab(t){ tab = H ? t : "role"; if(game) store("traitors-tab:"+game.code, tab);
-    $("tabs").hidden=!H;
+  function setTab(t){ var host=!!(H||R); tab = host ? t : "role"; if(game) store("traitors-tab:"+game.code, tab);
+    $("tabs").hidden=!host; $("leave").hidden=!!H; $("beHost").hidden=host; $("endGame").hidden=!H; $("notHost").hidden=!R; document.body.classList.toggle("tv", !!H && tab==="game");
     [["game","tabGame","lobby"],["host","tabHost","host"],["role","tabRole","role"]].forEach(function(x){ $(x[1]).setAttribute("aria-selected", tab===x[0]); $(x[2]).hidden = tab!==x[0]; });
     hideRole(); clearT();
     if(tab==="host") renderHost(); if(tab==="game"){ drawLobby(); wake(true); } if(tab==="role") drawRole(); }
@@ -2707,7 +2742,7 @@ var qrcode = function() {
       el("div",{class:"tool"}, mission===0 ? tower() : mission===1 ? trivia() : shield()),
       el("button",{type:"button",class:"link",text:"Back to missions",onclick:function(){ mission=null; renderHost(); }}))); }
 
-  function tower(){ var n=ids().length, teams = n>=20 ? 5 : n>=12 ? 4 : n>=6 ? 3 : 2, lo=Math.floor(n/teams), hi=Math.ceil(n/teams);
+  function tower(){ var n=V ? V.players.length : 0, teams = n>=20 ? 5 : n>=12 ? 4 : n>=6 ? 3 : 2, lo=Math.floor(n/teams), hi=Math.ceil(n/teams);
     var split = n>=4 ? "Split into "+teams+" teams of "+(lo===hi?lo:lo+" or "+hi)+". " : "Split into even teams. ";
     return [el("p",{class:"note",text:split+"Each team gets 15 plastic cups. Tallest freestanding tower when the chime sounds wins."}), timerEl(60,"Build time")]; }
   function trivia(){ var box=el("div",{class:"tool"});
@@ -2720,10 +2755,10 @@ var qrcode = function() {
     draw(); return box; }
   function shield(){ var out=[];
     if(clueN===0){ out.push(el("p",{class:"note",text:"Hide any object as the shield, then write three clues, easiest last. Keep this screen to yourself until the hunt starts."}));
-      [0,1,2].forEach(function(i){ var inp=el("input",{id:"clue"+i,class:"clue",value:H.clues[i]||"",placeholder:"Clue "+(i+1),maxlength:"120",autocomplete:"off","aria-label":"Clue "+(i+1)}); inp.addEventListener("input",function(){ H.clues[i]=inp.value; saveHost(); }); out.push(inp); });
+      [0,1,2].forEach(function(i){ var inp=el("input",{id:"clue"+i,class:"clue",value:clues[i]||"",placeholder:"Clue "+(i+1),maxlength:"120",autocomplete:"off","aria-label":"Clue "+(i+1)}); inp.addEventListener("input",function(){ clues[i]=inp.value; store("traitors-clues:"+game.code, JSON.stringify(clues)); }); out.push(inp); });
       out.push(btn("Start the hunt",function(){ clueN=1; renderHost(); },"red")); return out; }
     out.push(el("p",{class:"kicker",text:"Clue "+clueN+" of 3"}));
-    out.push(el("p",{class:"big",style:"font-size:26px",text:(H.clues[clueN-1]||"").trim() || "Clue "+clueN+": the host says it aloud."}));
+    out.push(el("p",{class:"big",style:"font-size:26px",text:(clues[clueN-1]||"").trim() || "Clue "+clueN+": the host says it aloud."}));
     out.push(el("div",{class:"row"}, btn(clueN>1?"Previous clue":"Edit clues",function(){ clueN--; renderHost(); },"ghost"), clueN<3 ? btn("Reveal clue "+(clueN+1),function(){ clueN++; renderHost(); }) : null));
     out.push(btn("Shield found",function(){ chime(3); mission=null; renderHost(); },"red"));
     return out; }

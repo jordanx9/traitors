@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Traitors Party Roles</title>
-<meta name="claude:search" content="A party game helper for playing The Traitors in person with a large group. Everyone scans a QR code, picks their number and holds a button to see a secret role of Traitor or Faithful on their own phone; Traitors also see each other. The host phone can start three missions: a 60-second cup tower timer, a ten-question trivia round and a hidden shield hunt with three clues. Dark candlelit castle look with gold and red lettering; similar to Mafia or Werewolf role dealers.">
+<meta name="description" content="Secret role dealer and mission host for an in-person Traitors party game.">
+<meta name="theme-color" content="#14100e">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
 <style>
@@ -18,6 +19,7 @@ main{max-width:480px;margin:0 auto;padding:24px 18px 48px;display:flex;flex-dire
 h1,h2,h3{font-family:var(--display);font-weight:700;margin:0;text-wrap:balance;letter-spacing:.06em}
 p{margin:0}
 button,input{font:inherit;color:inherit}
+button{touch-action:manipulation}
 :focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -2597,12 +2599,14 @@ var qrcode = function() {
     {t:"The Hidden Shield", sum:"A shield is hidden in the room. Three clues, one at a time. First to find it is safe from the next murder.", prize:"Immunity and $10", say:["Somewhere in this room is a shield. Three clues will be revealed. The first person to find it wins immunity from the next murder.","Remember: the shield does not protect you from being banished."]}
   ];
   var mission = null, triv = 0, clueN = 0;
-  function clearT(){ TS.forEach(function(x){ clearInterval(x); clearTimeout(x); }); TS=[]; }
+  var WL=null;
+  function wake(on){ try{ if(on){ if(navigator.wakeLock && !WL) navigator.wakeLock.request("screen").then(function(l){ WL=l; },function(){}); } else if(WL){ WL.release(); WL=null; } }catch(e){} }
+  function clearT(){ TS.forEach(function(x){ clearInterval(x); clearTimeout(x); }); TS=[]; wake(false); }
   function sayBlock(lines){ return el("div",{class:"say"}, lines.map(function(l){ return el("p",{text:l}); })); }
   function timerEl(secs, label){ var left=secs, id=null, box=el("div",{class:"timer"}), out=el("output"), go=btn("Start",toggle,"red"), rs=btn("Reset",reset,"ghost");
     function fmt(){ out.textContent=Math.floor(left/60)+":"+("0"+left%60).slice(-2); box.className="timer"+(left===0?" done":""); }
-    function stop(){ if(id){ clearInterval(id); id=null; } go.textContent = left<secs&&left>0 ? "Resume" : "Start"; }
-    function toggle(){ audio(); if(id){ stop(); return; } if(left===0) left=secs; go.textContent="Pause"; id=setInterval(function(){ left--; fmt(); if(left<=0){ stop(); chime(3); } },1000); TS.push(id); fmt(); }
+    function stop(){ wake(false); if(id){ clearInterval(id); id=null; } go.textContent = left<secs&&left>0 ? "Resume" : "Start"; }
+    function toggle(){ audio(); if(id){ stop(); return; } if(left===0) left=secs; go.textContent="Pause"; wake(true); var end=Date.now()+left*1000; id=setInterval(function(){ var now=Math.max(0,Math.ceil((end-Date.now())/1000)); if(now===left) return; left=now; fmt(); if(left<=0){ stop(); chime(3); } },200); TS.push(id); fmt(); }
     function reset(){ stop(); left=secs; go.textContent="Start"; fmt(); }
     fmt(); add(box,[el("span",{class:"lab",text:label}),out,el("div",{class:"row"},go,rs)]); return box; }
 
